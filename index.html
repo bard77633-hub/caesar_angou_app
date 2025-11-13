@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Crypto Visualizer</title>
+    <!-- Tailwind CSSを読み込み -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- ReactとReactDOMを読み込み -->
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <!-- Babelを読み込み、JSXをブラウザで直接解釈できるようにする -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body class="bg-gray-900 text-gray-100 font-sans">
+    
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useMemo } = React;
+
+        // --- components/CaesarCipherVisualizer.tsx ---
+
+        const encryptChar = (char, key) => {
+            const charCode = char.charCodeAt(0);
+            if (char >= 'A' && char <= 'Z') {
+                return String.fromCharCode(((charCode - 65 + key) % 26) + 65);
+            }
+            return char;
+        };
+
+        const AnimatedChar = ({ char, delay }) => {
+            const [displayChar, setDisplayChar] = useState('');
+            const [isAnimating, setIsAnimating] = useState(false);
+
+            useEffect(() => {
+                setDisplayChar('');
+                setIsAnimating(false);
+                const timer = setTimeout(() => {
+                    setDisplayChar(char);
+                    setIsAnimating(true);
+                }, delay);
+                return () => clearTimeout(timer);
+            }, [char, delay]);
+
+            return (
+                <div key={char + delay} className="relative w-14 h-20 sm:w-16 sm:h-24 [perspective:800px]">
+                    <div
+                        className={`absolute w-full h-full transition-transform duration-500 [transform-style:preserve-3d] ${isAnimating ? '[transform:rotateX(0deg)]' : '[transform:rotateX(-90deg)]'}`}
+                    >
+                        <div className="absolute w-full h-full flex items-center justify-center bg-cyan-600 rounded-md border border-cyan-400 text-4xl sm:text-5xl font-mono [backface-visibility:hidden] [transform:translateZ(3rem)]">
+                            {displayChar}
+                        </div>
+                        <div className="absolute w-full h-full flex items-center justify-center bg-gray-700 rounded-md border border-gray-600 [backface-visibility:hidden] [transform:rotateX(90deg) translateZ(3rem)]">
+                            {/* Initial Face */}
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const CaesarCipherVisualizer = () => {
+            const [plaintext, setPlaintext] = useState('HELLO');
+            const [key, setKey] = useState(3);
+
+            const charStates = useMemo(() => {
+                return plaintext.split('').map((char, index) => {
+                    const encrypted = encryptChar(char, key);
+                    const originalCode = char.charCodeAt(0);
+                    const isLetter = char >= 'A' && char <= 'Z';
+                    return {
+                        key: `${char}-${index}-${key}`,
+                        original: char,
+                        encrypted: encrypted,
+                        originalCode: isLetter ? originalCode : null,
+                        encryptedCode: isLetter ? encrypted.charCodeAt(0) : null,
+                    };
+                });
+            }, [plaintext, key]);
+
+            return (
+                <div className="flex flex-col gap-8">
+                    {/* Section 1: Sandbox & Result */}
+                    <div className="p-4 sm:p-6 bg-gray-800/50 rounded-xl border border-gray-700">
+                        <h2 className="text-xl font-bold text-cyan-400 mb-1">1. 暗号化サンドボックス</h2>
+                        <p className="text-gray-400 mb-4 text-sm sm:text-base">テキストを入力し、下の鍵スライダーを動かして暗号化の仕組みを体験しよう。</p>
+                        <div className="flex flex-col gap-6">
+                            <div>
+                                <label htmlFor="plaintext-input" className="block mb-2 font-semibold text-gray-300">平文 (Plaintext)</label>
+                                <textarea
+                                    id="plaintext-input"
+                                    value={plaintext}
+                                    onChange={(e) => setPlaintext(e.target.value.toUpperCase())}
+                                    rows={2}
+                                    className="w-full p-4 bg-gray-900 border border-gray-600 rounded-lg focus:ring-2 focus:ring-cyan-500 focus:outline-none font-mono text-5xl tracking-widest"
+                                    placeholder="ENTER TEXT..."
+                                />
+                            </div>
+                            <div>
+                                <label className="block mb-2 font-semibold text-gray-300">暗号化の結果 (Ciphertext)</label>
+                                <div className="flex flex-wrap justify-center lg:justify-start gap-2 p-3 bg-gray-900 rounded-lg min-h-[12rem] items-center border border-gray-700">
+                                    {charStates.map(({ key, encrypted }, index) => (
+                                        <AnimatedChar key={key} char={encrypted} delay={index * 50} />
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Section 2: The Key */}
+                    <div className="p-4 sm:p-6 bg-gray-800/50 rounded-xl border border-gray-700">
+                        <h2 className="text-xl font-bold text-cyan-400 mb-2">2. 鍵 (Key) の設定</h2>
+                        <label htmlFor="key-slider" className="block mb-2 font-medium">
+                            シフト数 (Shift Amount): <span className="text-2xl font-bold text-yellow-400">{key}</span>
+                        </label>
+                        <input
+                            id="key-slider"
+                            type="range"
+                            min="0"
+                            max="25"
+                            value={key}
+                            onChange={(e) => setKey(parseInt(e.target.value))}
+                            className="w-full h-3 bg-gray-700 rounded-lg appearance-none cursor-pointer range-lg accent-cyan-500"
+                        />
+                    </div>
+
+                    {/* Section 3: Numerical Table */}
+                    <div className="p-4 sm:p-6 bg-gray-800/50 rounded-xl border border-gray-700">
+                        <h2 className="text-xl font-bold text-cyan-400 mb-4">3. 数値変換テーブル (サンドボックス対応)</h2>
+                        <div className="overflow-x-auto max-h-80 bg-gray-900 rounded-lg border border-gray-700">
+                            <table className="w-full text-left font-mono text-sm">
+                                <thead className="bg-gray-700 sticky top-0">
+                                    <tr>
+                                        <th className="p-3">文字</th>
+                                        <th className="p-3">文字コード</th>
+                                        <th className="p-3">計算</th>
+                                        <th className="p-3">暗号化後コード</th>
+                                        <th className="p-3">暗号化後文字</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {charStates.map(({ key, original, encrypted, originalCode, encryptedCode }) => (
+                                        <tr key={key} className="border-t border-gray-700 hover:bg-gray-800/50">
+                                            <td className="p-3 text-yellow-400">{original === ' ' ? "' '" : original}</td>
+                                            <td className="p-3">{originalCode}</td>
+                                            <td className="p-3">{originalCode ? `${originalCode} + ${key}` : 'N/A'}</td>
+                                            <td className="p-3">{encryptedCode}</td>
+                                            <td className="p-3 text-cyan-400">{encrypted === ' ' ? "' '" : encrypted}</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // --- App.tsx ---
+        
+        const App = () => {
+          return (
+            <div className="min-h-screen bg-gray-900 text-gray-100 flex flex-col items-center p-4 sm:p-6 lg:p-8">
+              <div className="w-full max-w-7xl mx-auto">
+                <header className="text-center mb-8">
+                  <h1 className="text-4xl md:text-5xl font-bold text-cyan-400 tracking-wider">
+                    暗号化の世界へようこそ
+                  </h1>
+                  <p className="text-gray-400 mt-2">
+                    シーザー暗号の仕組みをインタラクティブに体験しよう！
+                  </p>
+                </header>
+
+                <main className="w-full bg-gray-800/50 rounded-xl shadow-2xl p-4 sm:p-6 lg:p-8 border border-gray-700">
+                  <CaesarCipherVisualizer />
+                </main>
+                
+                <footer className="text-center mt-8 text-gray-500 text-sm">
+                    <p>情報Ⅰ・暗号化学習用アプリケーション</p>
+                </footer>
+              </div>
+            </div>
+          );
+        };
+
+        // --- index.tsx ---
+        
+        const rootElement = document.getElementById('root');
+        const root = ReactDOM.createRoot(rootElement);
+        root.render(
+          <React.StrictMode>
+            <App />
+          </React.StrictMode>
+        );
+
+    </script>
+</body>
+</html>
